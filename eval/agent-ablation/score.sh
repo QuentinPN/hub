@@ -10,6 +10,7 @@ name=$(basename "$dir")
 task=${name%%-*}
 export PATH="$GO_ROOT/bin:$PATH" GOMODCACHE="$GO_CACHE/mod" GOCACHE="$GO_CACHE/build-score-$name" GOFLAGS=-modcacherw GOTOOLCHAIN=local
 export PLAYWRIGHT_PORT=$port CI=1
+if [ -e "$out/invalid" ]; then echo "run invalide (quota), non noté : $name" >&2; exit 0; fi
 : >"$out/checks.tsv"
 check() { # $1 nom, puis la commande
 	local n=$1

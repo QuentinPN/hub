@@ -35,3 +35,5 @@ start=$(date +%s)
 	echo $? >"$out/exit"
 )
 echo $(($(date +%s) - start)) >"$out/seconds"
+# Coupé par le quota d'usage : le run ne compte pas, il est relancé à l'identique.
+if tail -1 "$out/transcript.jsonl" | grep -q 'hit your .*limit'; then touch "$out/invalid"; fi

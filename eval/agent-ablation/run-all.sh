@@ -23,6 +23,7 @@ done >"$work/plan.txt"
 one() { # $1 run, $2 port de l'agent, $3 port de notation
 	"$here/run.sh" "$work/runs/$1" "$work/out/$1" "$2"
 	"$here/score.sh" "$work/runs/$1" "$work/out/$1" "$3"
+	[ -e "$work/out/$1/invalid" ] && { echo "invalide $1 (quota)"; return; }
 	echo "fini $1 exit=$(cat "$work/out/$1/exit") $(awk -F'\t' '{s+=$2;n++} END{print s"/"n}' "$work/out/$1/checks.tsv") $(($(cat "$work/out/$1/seconds") / 60)) min"
 }
 export -f one

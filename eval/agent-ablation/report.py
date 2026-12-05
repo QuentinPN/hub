@@ -41,15 +41,20 @@ def opened(transcript: pathlib.Path):
 
 
 rows = []
+missing = [p.name for p in outs.iterdir() if p.is_dir() and ((p / "invalid").exists() or not (p / "checks.tsv").exists())]
+if missing:
+    sys.exit(f"runs invalides ou non notés : {missing}")
 for out in sorted(p for p in outs.iterdir() if (p / "checks.tsv").exists()):
     task, cond, rep = out.name.split("-")
     checks = [l.split("\t") for l in (out / "checks.tsv").read_text().splitlines() if "\t" in l]
     passed = sum(int(v) for _, v in checks)
     probe = 10 * passed / len(checks)
     judge = json.loads((out / "judge.json").read_text()).get("score") if (out / "judge.json").exists() else None
+    if judge is None:
+        sys.exit(f"{out.name} : pas de note du juge")
     docs, skills, cost, turns = opened(out / "transcript.jsonl")
     rows.append(dict(run=out.name, task=task, cond=cond, rep=rep, probe=probe, judge=judge,
-                     total=probe + (judge or 0), failed=[n for n, v in checks if v == "0"],
+                     total=probe + judge, failed=[n for n, v in checks if v == "0"],
                      docs=sorted(docs), skills=sorted(skills), cost=cost, turns=turns,
                      seconds=int((out / "seconds").read_text()) if (out / "seconds").exists() else None))
 
