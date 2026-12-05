@@ -1,6 +1,6 @@
 # Évaluation par ablation — résultats (2026-12-05)
 
-Protocole pré-enregistré dans `PROTOCOL.md` (commit `250f123`), appliqué sans changement de règle. 18 runs valides, Opus 5.5, juge Sonnet 5.5.
+Protocole pré-enregistré dans `PROTOCOL.md` (commit `f612e3e`), appliqué sans changement de règle. 18 runs valides, Opus 5.5, juge Sonnet 5.5.
 
 ## Décisions (règle d'élagage)
 - **Règle 1, skills** : médiane(A) 19,5 < médiane(B) + 2 = 21. Les 4 skills de `.claude/skills` sont supprimés (5,1 Mo). Aucun n'a été invoqué ni lu dans aucun run.
@@ -13,10 +13,12 @@ Protocole pré-enregistré dans `PROTOCOL.md` (commit `250f123`), appliqué sans
 - **Il n'a pas servi** : les skills. Leur seule présence (descriptions dans le contexte) n'a rien changé de mesurable : A et B sont à égalité, et A coûte 13 % de plus.
 
 ## Écarts au protocole
-- **Quota d'usage** : 8 runs coupés par la limite des 5 h (tous les T1 A et B, t2-A-3, t2-C-3). Le juge a échoué sur les 18. Règle fixée avant de voir un score relancé (commit `f7129a8`) : un run dont le transcript finit sur le message de quota est invalide, puis relancé à l'identique (même commit, modèle et énoncé, lancé plus tard).
+- **Quota d'usage** : 8 runs coupés par la limite des 5 h (tous les T1 A et B, t2-A-3, t2-C-3). Le juge a échoué sur les 18. Règle fixée avant de voir un score relancé (commit `9e557ae`) : un run dont le transcript finit sur le message de quota est invalide, puis relancé à l'identique (même commit, modèle et énoncé, lancé plus tard).
 - **Disque plein** : `/tmp` (tmpfs de 16 Go) s'est rempli pendant la relance. 4 runs coupés ou interrompus (t1-A-1, t1-A-3, t1-B-1, t1-B-2) ont été relancés de la même façon. L'agent de l'un d'eux avait copié `web/` dans `/var/tmp` pour contourner le manque de place : une sortie de son dossier, supprimée. Ce run a été refait. Les traces des runs invalides sont gardées hors du rapport.
 - **Juge** : une réponse valide mal analysée (deux objets JSON). L'analyseur a été corrigé, la note relue.
 - **t1-A-2 renoté** : sa notation avait tourné juste avant que le disque soit plein, et `web-e2e` avait échoué sur `ENOSPC`. Renoté sur le même diff : 24/24 au lieu de 23/24. L'ancienne notation est gardée (`checks-enospc.tsv`).
+
+- **Historique réécrit avant le merge** : les messages de commit de la branche ont perdu leurs lignes d'attribution (règle globale de l'utilisateur), sans toucher aux arbres. Le commit pré-enregistré `250f123` est devenu `f612e3e` (même arbre, même date d'auteur), et `f7129a8` est devenu `9e557ae`.
 
 ## Limites
 - **Sensibilité de la règle 2** : les critères T2 c10 (décision notée) et c2 (doc Emby citée) mesurent le respect des règles 6 et 2 du texte que C n'a pas. Sans T2 c10, B − C = 2,36 ; sans T2 c2 et c10, B − C = 1,88, sous le seuil. La décision pré-enregistrée est appliquée telle quelle, mais elle repose en partie sur ces deux critères. La sonde automatique T2 (série datée par son dernier épisode), qui ne dépend d'aucune règle, échoue elle dans les 3 runs C et réussit dans les 6 runs A et B.
