@@ -19,6 +19,15 @@ describe('conventions', () => {
 		expect(offenders).toEqual([]);
 	});
 
+	// Svelte échappe tout ce qu'il affiche ; ces API sont les seules portes vers une injection de HTML
+	// ou de code (noms de conteneurs, réponses des services tiers…).
+	it("n'injecte jamais de HTML ni de code à partir d'une chaîne", () => {
+		const sink =
+			/\{@html\b|\.(inner|outer)HTML\s*=|insertAdjacentHTML|document\.write|\beval\(|new Function\(/;
+		const offenders = sources(SRC).filter((f) => sink.test(readFileSync(f, 'utf8')));
+		expect(offenders).toEqual([]);
+	});
+
 	// Un agent muet n'est pas une panne du service.
 	it("ne montre jamais l'état inconnu avec la couleur d'une panne", () => {
 		const down = statusStyle('down').color;

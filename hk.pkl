@@ -37,7 +37,7 @@ hooks {
       ["web-check"] { dir = "web"; check = "npm run check" }
       ["web-lint"] { dir = "web"; check = "npm run lint" }
       ["web-test"] { dir = "web"; check = "npm test" }
-      ["web-build"] { dir = "web"; check = "npm run build" }
+      ["web-build"] { dir = "web"; shell = "sh -o errexit -c"; check = "npm run build && npm run budget" }
       ["gofmt"] {
         dir = "server"
         shell = "sh -o errexit -c"

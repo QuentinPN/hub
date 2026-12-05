@@ -75,6 +75,23 @@ for (const theme of themes)
 		});
 	}
 
+// WCAG 1.4.10 : un zoom à 400 % sur un écran de 1280 px donne 320 px de large, sans défilement horizontal.
+test.describe('zoom à 400 %', () => {
+	test.use({ viewport: { width: 320, height: 640 } });
+	for (const { path, heading } of pages)
+		test(`${path} reste lisible sur 320 px`, async ({ page }, info) => {
+			test.skip(info.project.name !== 'desktop', 'même largeur pour les deux projets');
+			await mockApi(page);
+			await page.goto(path);
+			await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+			const { scroll, client } = await page.evaluate(() => ({
+				scroll: document.documentElement.scrollWidth,
+				client: document.documentElement.clientWidth
+			}));
+			expect(scroll).toBeLessThanOrEqual(client);
+		});
+});
+
 for (const theme of themes)
 	test(`la page de connexion n’a aucune violation axe · ${theme}`, async ({ page }) => {
 		await useTheme(page, theme);
