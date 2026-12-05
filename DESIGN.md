@@ -19,4 +19,4 @@ Choisie le 2026-11-01 parmi trois directions (A Cinematic TV, B Glass Command Ce
 - Icônes cohérentes, vrais logos si licences et sources le permettent, sinon un repli.
 - Responsive sans miniaturiser les widgets : la grille s'adapte et se réorganise.
 - Personnalisation : ordre, tailles, sections, favoris, visibilité, densité et fonds.
-- Pas de gradients violets génériques ni de faux indicateurs système. Auditer les nouveaux écrans avec unslop.
+- Pas de gradients violets génériques ni de faux indicateurs système.

@@ -14,7 +14,7 @@ Ce qui est vérifiable est vérifié par la CI et les hooks `hk` (lint, types, t
 7. Ne jamais exécuter un script distant sans l'avoir lu et sans accord.
 
 ## Références (à ouvrir quand la tâche le demande, pas d'office)
-`DESIGN.md` (direction validée, principes), `SECURITY.md`, `WIDGETS.md` (contrat et Request), `ARCHITECTURE.md`, `AGENT-STUDY.md` (modèle de menace de l'agent), `docs/EXPLOITATION.md`, `ROADMAP.md`, `DECISIONS.md`. Maquettes : https://claude.ai/artifact/YP9oAnZPuRSqH7GLsyXEtg.
+`DESIGN.md` (direction validée, principes), `WIDGETS.md` (contrat et Request), `ROADMAP.md`, `DECISIONS.md`. Maquettes : https://claude.ai/artifact/YP9oAnZPuRSqH7GLsyXEtg.
 
 ## Compaction du contexte
 Le résumé doit garder : branche et fichiers non commités ; chaque décision et sa raison ; ce que l'utilisateur a demandé ou refusé, cité mot pour mot ; ce qui reste à faire, dans l'ordre ; les pièges rencontrés et leur contournement.

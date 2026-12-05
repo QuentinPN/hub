@@ -15,3 +15,12 @@ const styles: Record<ServiceStatus, StatusStyle> = {
 };
 
 export const statusStyle = (status: ServiceStatus): StatusStyle => styles[status];
+
+/**
+ * À signaler à l'utilisateur : tout sauf « en ligne » et « configuration requise » (le service
+ * tourne, il ne manque que son adresse). « Inconnu » est signalé, en gris : un favori qui n'est
+ * plus vu en ligne compte, même si ce n'est pas une panne avérée. Même règle que le compteur
+ * « en ligne » du serveur (pgstore).
+ */
+export const needsAttention = (status: ServiceStatus): boolean =>
+	status !== 'online' && status !== 'config_required';

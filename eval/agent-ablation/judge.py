@@ -45,7 +45,7 @@ for run in runs:
         sys.exit(f"quota atteint, juge interrompu avant {run.name} ; relancer judge.py plus tard")
     try:
         text = json.loads(res.stdout)["result"]
-        verdict = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        verdict, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
         score = sum(int(v) for v in verdict["scores"].values())
     except Exception as e:  # noqa: BLE001
         verdict, score = {"error": str(e), "raw": res.stdout[-2000:]}, None
