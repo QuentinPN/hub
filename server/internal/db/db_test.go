@@ -37,6 +37,35 @@ func TestDiscoverySettingsIsASingleRow(t *testing.T) {
 	}
 }
 
+func TestTemporaryServicesArePurged(t *testing.T) {
+	pool := dbtest.Empty(t)
+	ctx := context.Background()
+	if err := db.MigrateTo(ctx, pool, 16); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO hosts (id, name) VALUES ('h', 'h');
+		INSERT INTO services (slug, name, monogram, color, category, host_id, discovery_key, created_at, updated_at, absent_since, archived_at)
+		SELECT k, k, 'X', '#000000', 'c', 'h', k, t, CASE k WHEN 'edited' THEN t + interval '1 minute' ELSE t END,
+			CASE k WHEN 'live' THEN NULL ELSE t + life END, CASE k WHEN 'live' THEN NULL ELSE t + life END
+		FROM (VALUES ('job', interval '5 minutes'), ('edited', interval '5 minutes'), ('compose', interval '5 minutes'),
+			('live', NULL), ('lasting', interval '2 hours')) v (k, life), (SELECT now() - interval '1 day' AS t) d;
+		INSERT INTO containers (host_id, id, name, image, state, status, compose_project)
+		VALUES ('h', repeat('a', 64), 'compose-1', 'i', 'exited', '', 'compose')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var left string
+	if err := pool.QueryRow(ctx, "SELECT string_agg(slug, ',' ORDER BY slug) FROM services").Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != "compose,edited,lasting,live" {
+		t.Fatalf("left: %s", left)
+	}
+}
+
 func TestCanActIsBackfilledFromStoredWidgetData(t *testing.T) {
 	pool := dbtest.Empty(t)
 	ctx := context.Background()

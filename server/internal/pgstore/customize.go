@@ -207,7 +207,10 @@ func (s *Store) HiddenGroups(ctx context.Context) ([]api.HiddenGroup, error) {
 			if userHidden[id] {
 				reason = "user"
 			} else if g.Kind == reconcile.KindService {
-				continue // no service yet: the next scan creates it
+				if !g.Temporary(time.Now()) {
+					continue // no service yet: the next scan creates it
+				}
+				reason = "temporary"
 			}
 			list = append(list, api.HiddenGroup{HostID: host, Key: g.Key, Reason: reason, Containers: len(g.Members)})
 		}

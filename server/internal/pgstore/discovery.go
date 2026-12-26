@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +22,7 @@ type querier interface {
 
 // liveContainers returns the containers present, per host; every host for hostID "".
 func liveContainers(ctx context.Context, q querier, hostID string) (map[string][]reconcile.Container, error) {
-	rows, err := q.Query(ctx, `SELECT host_id, name, image, state, compose_project, compose_service, labels, ports,
+	rows, err := q.Query(ctx, `SELECT host_id, name, image, state, created, compose_project, compose_service, labels, ports,
 			`+containerSplit+`
 		FROM containers WHERE removed_at IS NULL AND ($1 = '' OR host_id = $1)`, hostID)
 	if err != nil {
@@ -35,8 +34,12 @@ func liveContainers(ctx context.Context, q querier, hostID string) (map[string][
 		var host string
 		var c reconcile.Container
 		var labels, ports []byte
-		if err := rows.Scan(&host, &c.Name, &c.Image, &c.State, &c.ComposeProject, &c.ComposeService, &labels, &ports, &c.Split); err != nil {
+		var created *time.Time
+		if err := rows.Scan(&host, &c.Name, &c.Image, &c.State, &created, &c.ComposeProject, &c.ComposeService, &labels, &ports, &c.Split); err != nil {
 			return nil, err
+		}
+		if created != nil {
+			c.Created = *created
 		}
 		if err := json.Unmarshal(labels, &c.Labels); err != nil {
 			return nil, fmt.Errorf("container %s labels: %w", c.Name, err)
@@ -57,23 +60,30 @@ func liveContainers(ctx context.Context, q querier, hostID string) (map[string][
 
 // syncServices brings hostID's services in line with its containers, in the transaction
 // that wrote them. A service keeps its name, category, icon and favorite once created;
-// what disappears is only marked, following the discovery settings.
+// what disappears is only marked, following the discovery settings. A container that may be
+// temporary creates nothing: the first scan after its trial period does.
 func syncServices(ctx context.Context, tx pgx.Tx, hostID string, now time.Time) error {
 	byHost, err := liveContainers(ctx, tx, hostID)
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, "SELECT discovery_key FROM services WHERE host_id = $1 AND force_visible", hostID)
+	rows, err := tx.Query(ctx, "SELECT discovery_key, force_visible FROM services WHERE host_id = $1 AND discovery_key IS NOT NULL", hostID)
 	if err != nil {
 		return err
 	}
-	forced, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
+	known := map[string]bool{} // the value says whether the user forced it visible
+	var key string
+	var forced bool
+	if _, err := pgx.ForEachRow(rows, []any{&key, &forced}, func() error {
+		known[key] = forced
+		return nil
+	}); err != nil {
 		return err
 	}
 	keys := []string{}
 	for _, g := range reconcile.Groups(byHost[hostID]) {
-		if g.Kind != reconcile.KindService && !slices.Contains(forced, g.Key) {
+		forced, exists := known[g.Key]
+		if g.Kind != reconcile.KindService && !forced || !exists && g.Temporary(now) {
 			continue
 		}
 		keys = append(keys, g.Key)
@@ -99,32 +109,34 @@ func upsertDiscovered(ctx context.Context, tx pgx.Tx, hostID string, g reconcile
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
 	}
-	for _, slug := range slugCandidates(g.Slug, hostID) {
+	// Archived services keep their slug, so there is no limit to how many are taken. Only a
+	// taken slug moves on to the next candidate: any other conflict must fail, not loop.
+	for n := 0; ; n++ {
 		tag, err := tx.Exec(ctx, `INSERT INTO services (slug, name, monogram, icon, color, category, host_id, discovery_key, recognized_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
-			slug, g.Name, g.Monogram, g.Icon, g.Color, g.Category, hostID, g.Key, g.RecognizedBy)
-		if err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (slug) DO NOTHING`,
+			slugCandidate(g.Slug, hostID, n), g.Name, g.Monogram, g.Icon, g.Color, g.Category, hostID, g.Key, g.RecognizedBy)
+		if err != nil || tag.RowsAffected() > 0 {
 			return err
 		}
-		if tag.RowsAffected() > 0 {
-			return nil
-		}
 	}
-	return fmt.Errorf("no free slug for %q", g.Slug)
 }
 
-// slugCandidates tries the plain slug, then the host's name: the same application on two
-// hosts gives two services.
-func slugCandidates(slug, hostID string) []string {
+// slugCandidate is the nth slug to try: the plain one, then with the host's name (the same
+// application on two hosts gives two services), then numbered from 2.
+func slugCandidate(slug, hostID string, n int) string {
+	if n == 0 {
+		return slug
+	}
+	suffix := ""
+	if n > 1 {
+		suffix = "-" + strconv.Itoa(n)
+	}
 	withHost := slug + "-" + hostID
-	if len(withHost) > 60 {
-		withHost = strings.TrimRight(withHost[:60], "-")
+	// The database allows 63 characters, number included.
+	if limit := min(60, 63-len(suffix)); len(withHost) > limit {
+		withHost = strings.TrimRight(withHost[:limit], "-")
 	}
-	list := []string{slug, withHost}
-	for i := 2; i <= 5; i++ {
-		list = append(list, withHost+"-"+strconv.Itoa(i))
-	}
-	return list
+	return withHost + suffix
 }
 
 // discoveredDetail describes a service from its containers.

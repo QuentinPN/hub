@@ -108,8 +108,11 @@ func (h *containerHistory) note(ctx context.Context, tx pgx.Tx, hostID string, c
 func (h *containerHistory) write(ctx context.Context, tx pgx.Tx, hostID string, now time.Time) error {
 	for _, c := range h.changes {
 		slug, label, ok, err := serviceOfContainer(ctx, tx, hostID, c.containerID)
-		if err != nil || !ok {
+		if err != nil {
 			return err
+		}
+		if !ok {
+			continue // a temporary container has no service
 		}
 		if _, _, err := addEvent(ctx, tx, slug, now, api.HistoryVersion, "changed",
 			eventDetail{Container: label, From: c.from, To: c.to, Image: c.image}, nil); err != nil {
@@ -255,7 +258,9 @@ func trackOutage(ctx context.Context, tx pgx.Tx, e entry, down bool, now time.Ti
 	return err
 }
 
-// PurgeHistory erases what is older than the retention chosen in « Général ».
+// PurgeHistory erases what is older than the retention chosen in « Général », with the
+// containers and the archived services gone for longer: nothing is left to show of them. An
+// archived service the user changed stays, to come back as it was.
 func (s *Store) PurgeHistory(ctx context.Context, now time.Time) error {
 	g, err := s.General(ctx)
 	if err != nil {
@@ -265,7 +270,15 @@ func (s *Store) PurgeHistory(ctx context.Context, now time.Time) error {
 	if _, err := s.pool.Exec(ctx, "DELETE FROM service_events WHERE at < $1", cut); err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, "DELETE FROM service_checks WHERE hour < $1", cut)
+	if _, err := s.pool.Exec(ctx, "DELETE FROM service_checks WHERE hour < $1", cut); err != nil {
+		return err
+	}
+	if _, err := s.pool.Exec(ctx, "DELETE FROM containers WHERE removed_at < $1", cut); err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `DELETE FROM services s WHERE archived_at < $1 AND updated_at = created_at AND NOT force_visible
+		AND NOT EXISTS (SELECT 1 FROM service_links l WHERE l.service_slug = s.slug)
+		AND NOT EXISTS (SELECT 1 FROM widget_connections w WHERE w.service_slug = s.slug)`, cut)
 	return err
 }
 

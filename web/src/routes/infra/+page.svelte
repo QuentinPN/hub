@@ -5,7 +5,7 @@
 	import { agentStateView, ago } from '#lib/agents.ts';
 	import SectionPage from '#lib/components/SectionPage.svelte';
 	import StatusDot from '#lib/components/StatusDot.svelte';
-	import { statusStyle } from '#lib/status.ts';
+	import { needsAttention, statusStyle } from '#lib/status.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -18,7 +18,7 @@
 		// « Inconnu » n'est pas « sans problème » : l'hôte ne dit plus rien de ses services.
 		const fine = p.groups
 			.flatMap((g) => g.services)
-			.filter((s) => s.status === 'online' || s.status === 'config_required').length;
+			.filter((s) => !needsAttention(s.status)).length;
 		return [
 			plural(connected, 'hôte connecté', 'hôtes connectés'),
 			plural(containers, 'conteneur', 'conteneurs'),

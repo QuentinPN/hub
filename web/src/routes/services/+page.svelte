@@ -44,6 +44,7 @@
 	const REASONS: Record<HiddenGroup['reason'], string> = {
 		agent: 'agent',
 		database: 'base seule',
+		temporary: 'conteneur temporaire',
 		self: 'Hub lui-même',
 		user: 'masqué par toi',
 		service: 'service'
