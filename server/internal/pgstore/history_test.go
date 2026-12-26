@@ -122,6 +122,22 @@ func TestHistoryKeepsContainerEventsVersionsEditsAndAlerts(t *testing.T) {
 	}
 }
 
+func TestTemporaryContainerDoesNotSilenceTheOthers(t *testing.T) {
+	e := newDiscoveryEnv(t, "mini")
+	lone := func(image string) agentproto.Container {
+		c := e.container("", "", image, "running")
+		c.Name, c.Labels, c.Created = "job", nil, time.Now()
+		return c
+	}
+	app := e.container("app", "app", "org/app:1", "running")
+	e.snapshot(t, "mini", lone("org/job:1"), app)
+	e.changes(t, "mini", agentproto.Changes{Upserted: []agentproto.Container{lone("org/job:2")},
+		Events: []agentproto.Event{{ContainerID: app.ID, Action: agentproto.ActionRestart}}})
+	if h := e.history(t, "app", api.HistoryQuery{}); h.Total != 1 {
+		t.Fatalf("app events: %+v", h.Events)
+	}
+}
+
 func TestHistorySamplesOutagesAndPurges(t *testing.T) {
 	e := newDiscoveryEnv(t, "mini")
 	app := e.container("tz", "tz", "org/tz:1", "running")

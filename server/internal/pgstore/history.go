@@ -108,8 +108,11 @@ func (h *containerHistory) note(ctx context.Context, tx pgx.Tx, hostID string, c
 func (h *containerHistory) write(ctx context.Context, tx pgx.Tx, hostID string, now time.Time) error {
 	for _, c := range h.changes {
 		slug, label, ok, err := serviceOfContainer(ctx, tx, hostID, c.containerID)
-		if err != nil || !ok {
+		if err != nil {
 			return err
+		}
+		if !ok {
+			continue // a temporary container has no service
 		}
 		if _, _, err := addEvent(ctx, tx, slug, now, api.HistoryVersion, "changed",
 			eventDetail{Container: label, From: c.from, To: c.to, Image: c.image}, nil); err != nil {
