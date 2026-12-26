@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 — 2026-12-26
+
+### Nouveautés
+
+- ne plus créer de service pour un conteneur temporaire et purger les archives (server)
+
+### Corrections
+
+- garder l'historique des autres services quand un conteneur temporaire change d'image (server)
+- ne plus bloquer l'inventaire d'un hôte quand une application a plus de six services (server)
+- npm audit fix pour vite (GHSA-p4f5-76q4-ffq7) (deps)
+- npm audit fix pour cross-spawn (GHSA-ghv9-86vm-4v8m) (deps)
+
 ## 1.0.1 — 2026-11-25
 
 ### Corrections
