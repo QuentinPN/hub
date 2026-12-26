@@ -373,7 +373,8 @@ type ContainerSplit struct {
 	ParentName string    `json:"parentName"`
 }
 
-// HiddenGroup is a project the catalogue leaves out. Reason: agent, database, self or user.
+// HiddenGroup is a project the catalogue leaves out. Reason: agent, database, self,
+// temporary or user.
 type HiddenGroup struct {
 	HostID     string `json:"hostId"`
 	Key        string `json:"key"`
