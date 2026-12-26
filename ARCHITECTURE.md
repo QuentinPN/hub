@@ -21,7 +21,8 @@ Serveur Dashboard -> connecteurs HTTP serveur-vers-serveur -> Emby, Sonarr, Rada
 6. Matching par catalogue de signatures; score de confiance; override manuel.
 7. Inférence prudente des URLs : labels explicites ou saisie utilisateur; jamais supposer qu’un port publié est une URL utilisable.
 8. Importer les services sans endpoint comme cartes « configuration requise ».
-9. Marquer données périmées et hôte injoignable, sans assimiler absence de télémétrie à une panne.
+9. Ne pas créer de service pour un conteneur hors Compose qui peut être temporaire (arrêté, ou créé depuis moins d’une heure) : il attend dans les masqués, d’où l’utilisateur peut l’afficher tout de suite.
+10. Marquer données périmées et hôte injoignable, sans assimiler absence de télémétrie à une panne.
 
 ## Stockage
 Tables conceptuelles : hosts, agents, applications, containers, endpoints, catalog_signatures, widget_instances, widget_credentials, dashboard_layouts, users, audit_events, discovery_events, health_checks. Contraintes uniques, migrations et historique de changement.

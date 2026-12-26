@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"hub/server/internal/domain"
@@ -23,6 +24,8 @@ type Container struct {
 	ComposeProject string
 	ComposeService string
 	Labels         map[string]string
+	// Created is when Docker created it, zero when unknown.
+	Created time.Time
 	// PublicPorts are the published host ports, duplicates included.
 	PublicPorts []int
 	// Split puts the container's Compose service in a group of its own, apart from its project.
@@ -155,6 +158,18 @@ func kindOf(list []Container) Kind {
 		return KindDatabase
 	}
 	return KindService
+}
+
+// temporaryFor is how long a container outside Compose must have existed, and still run, to
+// become a service: CI jobs, tests and "docker run" trials are gone or stopped by then.
+const temporaryFor = time.Hour
+
+// Temporary reports whether g may still be a throwaway container. A Compose project never
+// is: someone wrote a file for it.
+func (g Group) Temporary(now time.Time) bool {
+	return !slices.ContainsFunc(g.Members, func(m Member) bool {
+		return m.ComposeProject != "" || (m.State == "running" && now.Sub(m.Created) >= temporaryFor)
+	})
 }
 
 // mainContainer picks whose state is the service's: a recognized application first, then

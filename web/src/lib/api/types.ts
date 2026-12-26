@@ -471,7 +471,7 @@ export interface ServiceSplit {
 export interface HiddenGroup {
 	hostId: string;
 	key: string;
-	reason: 'agent' | 'database' | 'self' | 'user' | 'service';
+	reason: 'agent' | 'database' | 'self' | 'temporary' | 'user' | 'service';
 	containers: number;
 }
 

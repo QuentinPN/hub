@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"hub/server/internal/agentproto"
@@ -170,6 +171,85 @@ func TestManyServicesOfOneApplicationOnAHost(t *testing.T) {
 	e.snapshot(t, host, containers...)
 	if got := len(e.services(t)); got != n {
 		t.Fatalf("%d services listed, want %d", got, n)
+	}
+}
+
+func TestTemporaryContainersDoNotBecomeServices(t *testing.T) {
+	e := newDiscoveryEnv(t, "mini")
+	start := time.Now().Add(-59 * time.Minute)
+	lone := func(name, state string) agentproto.Container {
+		c := e.container("", "", "org/app:1", state)
+		c.Name, c.Labels, c.Created = name, nil, start
+		return c
+	}
+	job, trial, shown := lone("job", "running"), lone("trial", "exited"), lone("shown", "running")
+	project := e.container("app", "app", "org/app:1", "running")
+	project.Created = start
+	e.snapshot(t, "mini", job, trial, shown, project)
+	if got := e.services(t); len(got) != 1 || got["app"].Slug == "" {
+		t.Fatalf("only the Compose project is a service at once: %+v", got)
+	}
+
+	// Set aside, not lost: listed with the hidden groups, and shown at the user's request.
+	hidden, err := e.store.HiddenGroups(e.ctx)
+	if err != nil || len(hidden) != 3 || hidden[0].Key != "job" || hidden[0].Reason != "temporary" {
+		t.Fatalf("hidden %+v, err %v", hidden, err)
+	}
+	if _, err := e.store.ShowHidden(e.ctx, "mini", "shown"); err != nil {
+		t.Fatal(err)
+	}
+	e.snapshot(t, "mini", job, trial, shown, project)
+	if got := e.services(t); len(got) != 2 || got["shown"].Slug == "" {
+		t.Fatalf("shown by the user: %+v", got)
+	}
+
+	// An hour old: still running, it is a service; stopped, it is what a trial left behind.
+	e.snapshotAt(t, "mini", start.Add(time.Hour), job, trial, shown, project)
+	got := e.services(t)
+	if len(got) != 3 || got["job"].Slug == "" {
+		t.Fatalf("after an hour: %+v", got)
+	}
+
+	// Known from then on: recreated under the same name, it does not wait again.
+	job = lone("job", "running")
+	job.Created = start.Add(2 * time.Hour)
+	e.snapshotAt(t, "mini", start.Add(2*time.Hour), shown, project)
+	e.snapshotAt(t, "mini", start.Add(2*time.Hour), job, shown, project)
+	if svc := e.services(t)["job"]; svc.Status != domain.StatusConfigRequired {
+		t.Fatalf("recreated: %+v", svc)
+	}
+}
+
+func TestPurgeErasesArchivedServicesLeftAsDiscovered(t *testing.T) {
+	e := newDiscoveryEnv(t, "mini")
+	if _, err := e.pool.Exec(e.ctx, "UPDATE discovery_settings SET on_removal = 'archive_now'"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	old, changed, recent := e.container("old", "old", "org/old:1", "running"),
+		e.container("changed", "changed", "org/changed:1", "running"), e.container("recent", "recent", "org/recent:1", "running")
+	e.snapshotAt(t, "mini", now.AddDate(-1, 0, 0), old, changed, recent)
+	if err := e.store.SetFavorite(e.ctx, "changed", true); err != nil {
+		t.Fatal(err)
+	}
+	e.snapshotAt(t, "mini", now.AddDate(-1, 0, 1), recent)
+	e.snapshotAt(t, "mini", now.AddDate(0, 0, -1))
+	if err := e.store.PurgeHistory(e.ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	for table, column := range map[string]string{"services": "slug", "containers": "compose_project"} {
+		rows, err := e.pool.Query(e.ctx, "SELECT "+column+" FROM "+table+" ORDER BY 1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		left, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"services": "changed,recent", "containers": "recent"}[table]
+		if strings.Join(left, ",") != want {
+			t.Errorf("%s left: %v, want %s", table, left, want)
+		}
 	}
 }
 
