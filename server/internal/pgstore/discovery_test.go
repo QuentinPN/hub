@@ -157,6 +157,22 @@ func TestSameApplicationOnTwoHosts(t *testing.T) {
 	}
 }
 
+// Archived services keep their slug, so throwaway containers of one image pile up on it.
+// The long host name makes the numbered slugs reach the length the database allows.
+func TestManyServicesOfOneApplicationOnAHost(t *testing.T) {
+	host := strings.Repeat("h", 63)
+	e := newDiscoveryEnv(t, host)
+	const n = 110
+	var containers []agentproto.Container
+	for i := range n {
+		containers = append(containers, e.container(fmt.Sprintf("caddy-test-%d", i), "caddy", "caddy:2", "running"))
+	}
+	e.snapshot(t, host, containers...)
+	if got := len(e.services(t)); got != n {
+		t.Fatalf("%d services listed, want %d", got, n)
+	}
+}
+
 func TestEventsUpdateStatusAndServices(t *testing.T) {
 	e := newDiscoveryEnv(t, "mini")
 	app := e.container("app", "app", "org/app:1", "running")

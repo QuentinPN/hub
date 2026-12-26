@@ -99,32 +99,34 @@ func upsertDiscovered(ctx context.Context, tx pgx.Tx, hostID string, g reconcile
 	if err != nil || tag.RowsAffected() > 0 {
 		return err
 	}
-	for _, slug := range slugCandidates(g.Slug, hostID) {
+	// Archived services keep their slug, so there is no limit to how many are taken. Only a
+	// taken slug moves on to the next candidate: any other conflict must fail, not loop.
+	for n := 0; ; n++ {
 		tag, err := tx.Exec(ctx, `INSERT INTO services (slug, name, monogram, icon, color, category, host_id, discovery_key, recognized_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
-			slug, g.Name, g.Monogram, g.Icon, g.Color, g.Category, hostID, g.Key, g.RecognizedBy)
-		if err != nil {
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (slug) DO NOTHING`,
+			slugCandidate(g.Slug, hostID, n), g.Name, g.Monogram, g.Icon, g.Color, g.Category, hostID, g.Key, g.RecognizedBy)
+		if err != nil || tag.RowsAffected() > 0 {
 			return err
 		}
-		if tag.RowsAffected() > 0 {
-			return nil
-		}
 	}
-	return fmt.Errorf("no free slug for %q", g.Slug)
 }
 
-// slugCandidates tries the plain slug, then the host's name: the same application on two
-// hosts gives two services.
-func slugCandidates(slug, hostID string) []string {
+// slugCandidate is the nth slug to try: the plain one, then with the host's name (the same
+// application on two hosts gives two services), then numbered from 2.
+func slugCandidate(slug, hostID string, n int) string {
+	if n == 0 {
+		return slug
+	}
+	suffix := ""
+	if n > 1 {
+		suffix = "-" + strconv.Itoa(n)
+	}
 	withHost := slug + "-" + hostID
-	if len(withHost) > 60 {
-		withHost = strings.TrimRight(withHost[:60], "-")
+	// The database allows 63 characters, number included.
+	if limit := min(60, 63-len(suffix)); len(withHost) > limit {
+		withHost = strings.TrimRight(withHost[:limit], "-")
 	}
-	list := []string{slug, withHost}
-	for i := 2; i <= 5; i++ {
-		list = append(list, withHost+"-"+strconv.Itoa(i))
-	}
-	return list
+	return withHost + suffix
 }
 
 // discoveredDetail describes a service from its containers.
